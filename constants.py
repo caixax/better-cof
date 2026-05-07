@@ -1,6 +1,11 @@
 import os
+import sys
 
-DEFAULT_DIR = r"C:\Program Files (x86)\Steam\steamapps\common\Cry of Fear"
+DEFAULT_DIR = (
+    r"C:\Program Files (x86)\Steam\steamapps\common\Cry of Fear"
+    if sys.platform == "win32"
+    else os.path.expanduser("~/.local/share/Steam/steamapps/common/Cry of Fear")
+)
 VERSION = "0.3"
 BASE_RAW = "https://raw.githubusercontent.com/caixax/better-cof-bucket/refs/heads/main/"
 VERSION_URL = BASE_RAW + "version.txt"

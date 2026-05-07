@@ -9,6 +9,8 @@ from PyQt5 import QtWidgets, QtCore, QtGui
 
 from constants import DEFAULT_DIR, VERSION, VERSION_URL, PLUGIN_DEFS, ASPECT_RESOLUTIONS
 from utils import file_exists, dir_exists
+
+IS_WINDOWS = sys.platform == "win32"
 from settings import load as load_settings, save as save_settings, delete as delete_settings, set_first_run_done
 from plugins import PluginManager
 import updater
@@ -391,21 +393,29 @@ class Launcher(QtWidgets.QWidget):
         # CoFLauncher integration
         gb_cof = QtWidgets.QGroupBox("CoFLauncher Integration")
         cof_v = QtWidgets.QVBoxLayout(gb_cof)
-        cof_info = QtWidgets.QLabel(
-            "Replace CoFLauncher.exe so Steam launches BetterCof directly.\n"
-            "A backup is saved as CoFLauncher_backup.exe."
-        )
-        cof_info.setObjectName("CofInfoLabel")
-        cof_info.setWordWrap(True)
-        cof_v.addWidget(cof_info)
-        cof_btns = QtWidgets.QHBoxLayout()
-        btn_replace = QtWidgets.QPushButton("Replace CoFLauncher.exe")
-        btn_restore = QtWidgets.QPushButton("Restore original")
-        btn_replace.clicked.connect(self._offer_launcher_replace)
-        btn_restore.clicked.connect(self._restore_original_launcher)
-        cof_btns.addWidget(btn_replace)
-        cof_btns.addWidget(btn_restore)
-        cof_v.addLayout(cof_btns)
+        if IS_WINDOWS:
+            cof_info = QtWidgets.QLabel(
+                "Replace CoFLauncher.exe so Steam launches BetterCof directly.\n"
+                "A backup is saved as CoFLauncher_backup.exe."
+            )
+            cof_info.setObjectName("CofInfoLabel")
+            cof_info.setWordWrap(True)
+            cof_v.addWidget(cof_info)
+            cof_btns = QtWidgets.QHBoxLayout()
+            btn_replace = QtWidgets.QPushButton("Replace CoFLauncher.exe")
+            btn_restore = QtWidgets.QPushButton("Restore original")
+            btn_replace.clicked.connect(self._offer_launcher_replace)
+            btn_restore.clicked.connect(self._restore_original_launcher)
+            cof_btns.addWidget(btn_replace)
+            cof_btns.addWidget(btn_restore)
+            cof_v.addLayout(cof_btns)
+        else:
+            note = QtWidgets.QLabel(
+                "Not available on Linux — launch the game from Steam directly."
+            )
+            note.setObjectName("CofInfoLabel")
+            note.setWordWrap(True)
+            cof_v.addWidget(note)
         self._apply_shadow(gb_cof)
         v.addWidget(gb_cof)
 
@@ -576,22 +586,28 @@ class Launcher(QtWidgets.QWidget):
         flags  = self._collect_flags(w, h)
         custom = self._parse_custom_args()
         try:
-            cmd = [cof_path] + flags + custom
-            self._log(f"Launching: {' '.join(cmd)}")
-            env = None
-            if getattr(sys, "frozen", False):
-                env = os.environ.copy()
-                cl_dlls = os.path.join(dir_path, "cryoffear", "cl_dlls")
-                addons  = os.path.join(dir_path, "cryoffear", "addons")
-                new_path = dir_path
-                if os.path.isdir(cl_dlls):
-                    new_path = cl_dlls + os.pathsep + new_path
-                if os.path.isdir(addons):
-                    new_path = addons + os.pathsep + new_path
-                current = env.get("PATH", "")
-                if new_path not in current:
-                    env["PATH"] = new_path + os.pathsep + current
-            subprocess.Popen(cmd, cwd=dir_path, creationflags=0x00000010, env=env)
+            if IS_WINDOWS:
+                cmd = [cof_path] + flags + custom
+                self._log(f"Launching: {' '.join(cmd)}")
+                env = None
+                if getattr(sys, "frozen", False):
+                    env = os.environ.copy()
+                    cl_dlls = os.path.join(dir_path, "cryoffear", "cl_dlls")
+                    addons  = os.path.join(dir_path, "cryoffear", "addons")
+                    new_path = dir_path
+                    if os.path.isdir(cl_dlls):
+                        new_path = cl_dlls + os.pathsep + new_path
+                    if os.path.isdir(addons):
+                        new_path = addons + os.pathsep + new_path
+                    current = env.get("PATH", "")
+                    if new_path not in current:
+                        env["PATH"] = new_path + os.pathsep + current
+                subprocess.Popen(cmd, cwd=dir_path, creationflags=0x00000010, env=env)
+            else:
+                # Linux: Steam+Proton handles the Windows exe
+                cmd = ["steam", "-applaunch", "223710"] + flags + custom
+                self._log(f"Launching via Steam: {' '.join(cmd)}")
+                subprocess.Popen(cmd)
         except Exception as e:
             QtWidgets.QMessageBox.critical(self, "Error", f"Failed to start the game.\n{e}")
             self._log("Launch failed")
@@ -615,6 +631,10 @@ class Launcher(QtWidgets.QWidget):
             QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.Cancel,
             QtWidgets.QMessageBox.Cancel,
         ) != QtWidgets.QMessageBox.Yes:
+            return
+        if not IS_WINDOWS:
+            QtWidgets.QMessageBox.information(self, "Not supported",
+                "Save/unlock reset is not supported on Linux.")
             return
         try:
             subprocess.Popen([exe, "-save" if reset_saves else "-stats"], cwd=stats_dir)
@@ -932,7 +952,7 @@ class Launcher(QtWidgets.QWidget):
     # ── Update checker ───────────────────────────────────────────────────────
 
     def _check_for_update(self):
-        if not getattr(sys, "frozen", False):
+        if not IS_WINDOWS or not getattr(sys, "frozen", False):
             return
         remote_v, latest_url = updater.fetch_update_info(VERSION_URL)
         if remote_v and latest_url and updater.is_newer(remote_v, VERSION):
