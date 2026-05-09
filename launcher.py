@@ -663,7 +663,7 @@ class Launcher(QtWidgets.QWidget):
                 QtCore.QTimer.singleShot(200, lambda: self._offer_launcher_replace_first_run(dir_path))
 
     def _offer_launcher_replace_first_run(self, dir_path):
-        if not getattr(sys, "frozen", False):
+        if not IS_WINDOWS or not getattr(sys, "frozen", False):
             return
         original = os.path.join(dir_path, "CoFLauncher.exe")
         backup   = os.path.join(dir_path, "CoFLauncher_backup.exe")

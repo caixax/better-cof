@@ -9,7 +9,10 @@ DEFAULT_DIR = (
 VERSION = "0.3"
 BASE_RAW = "https://raw.githubusercontent.com/caixax/better-cof-bucket/refs/heads/main/"
 VERSION_URL = BASE_RAW + "version.txt"
-PLUGINS_APPDATA_DIR = os.path.join(os.environ.get("APPDATA", ""), "BetterCof", "plugins")
+if sys.platform == "win32":
+    PLUGINS_APPDATA_DIR = os.path.join(os.environ.get("APPDATA", ""), "BetterCof", "plugins")
+else:
+    PLUGINS_APPDATA_DIR = os.path.join(os.path.expanduser("~"), ".local", "share", "BetterCof", "plugins")
 
 PLUGIN_DEFS = [
     {

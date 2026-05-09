@@ -1,12 +1,14 @@
 # -*- mode: python ; coding: utf-8 -*-
+import sys
 
+IS_WINDOWS = sys.platform == "win32"
 
 a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
     datas=[('Cof_simon.ico', '.')],
-    hiddenimports=['winreg'],
+    hiddenimports=['winreg'] if IS_WINDOWS else [],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -35,6 +37,6 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    version='version_info.txt',
+    version='version_info.txt' if IS_WINDOWS else None,
     icon=['Cof_simon.ico'],
 )
